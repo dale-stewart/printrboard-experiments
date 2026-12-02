@@ -29,8 +29,17 @@ bool stepper_enabled(uint8_t axis);
 void stepper_move(uint8_t axis, int32_t steps, uint16_t max_sps, uint32_t accel);
 bool stepper_busy(uint8_t axis);
 
+/* Coordinated move: every axis with nonzero `steps` starts and finishes
+ * together, stepping in proportion (a straight line in step space). The
+ * line's speed and acceleration are the highest that keep each axis within
+ * its own max_sps / accel. Returns false (and does nothing) if no axis
+ * moves or one of them is busy. */
+bool stepper_line(const int32_t steps[NUM_AXES], const uint16_t max_sps[NUM_AXES],
+                  const uint32_t accel[NUM_AXES]);
+
 /* Decelerate the axis's current move to a stop as quickly as the move's own
- * acceleration allows. No effect when idle. */
+ * acceleration allows; a line it is part of stops as a whole, staying on
+ * the line. No effect when idle. */
 void stepper_stop(uint8_t axis);
 
 /* Absolute position in microsteps, counted from power-up or the last

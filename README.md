@@ -113,6 +113,7 @@ or `all`. Without one, a command applies to all four axes.
 | `status` | per-axis position, current, speed; endstop inputs; DAC state |
 | `move [axes] <steps>` | relative move in microsteps; negative reverses |
 | `rev [axes] <n>` | relative move of n revolutions |
+| `line x<n> y<n> ...` | coordinated move: the named axes start and finish together (n in microsteps; `2r` = 2 revolutions) |
 | `stop [axes]` | decelerate to a stop; Ctrl-C stops all axes |
 | `speed [axes] [rpm]` | top speed for later moves (max 150 at 1/16 stepping); no value shows it |
 | `accel [axes] [rev/s²]` | acceleration for later moves |
@@ -121,6 +122,13 @@ or `all`. Without one, a command applies to all four axes.
 | `off [axes]` | release the motors (moves enable them automatically) |
 | `demo [axes]` | the back-and-forth demo, until any key |
 | `boot` | restart into the DFU bootloader (what `make dfu` sends) |
+
+`line x4r y2r z-1r` moves the axes in proportion all the way, a straight
+line in step space: X turns 4 revolutions while Y turns 2 and Z turns back
+1. Its speed and acceleration are the highest that keep every axis within
+its own `speed` and `accel` settings. `stop` on any axis in the line stops
+the whole line, still on the line. Other axes can run their own moves at
+the same time.
 
 Finished moves print `done: x 3200, y -800`, so scripts can wait for them.
 Motors stay released after power-up until their first move.
@@ -196,7 +204,9 @@ the bootloader area.
   Z Timer1 C, E Timer3 A) whose interrupt pulses STEP and schedules the next
   one. Speeds follow a trapezoid updated every 1 ms (one division per moving
   axis per ms, not per step), and deceleration mirrors the steps spent
-  accelerating. Range is about 31 to 8000 steps/s per axis. By estimate
+  accelerating. Range is about 31 to 8000 steps/s per axis. A `line` uses
+  one more channel (Timer3 B) timed for its longest axis; the other axes
+  step in proportion by Bresenham's algorithm. By estimate
   (not measured), all four ramping at full speed take under half the CPU.
 - `mcp4728.c` / `twi.c`: I²C master and the DAC's single-channel write. The
   DAC's EEPROM is never written, so the power-on defaults stay as they were.

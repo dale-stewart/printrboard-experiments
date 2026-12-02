@@ -97,7 +97,7 @@ dfu:
 	echo "Sending boot to $(PORT)"; \
 	python3 -c "import serial, time; s = serial.Serial('$(PORT)'); s.write(b'\x03boot\r'); s.flush(); time.sleep(0.3)" 2>/dev/null; \
 	for i in 1 2 3 4 5 6 7 8 9 10; do \
-	  $(DFU) $(MCU) get bootloader-version >/dev/null 2>&1 && { echo "Bootloader running."; exit 0; }; sleep 0.5; done; \
+	  $(DFU) $(MCU) get bootloader-version >/dev/null 2>&1 && { sleep 1; echo "Bootloader running."; exit 0; }; sleep 0.5; done; \
 	echo "The bootloader did not appear. Fit the BOOT jumper (JP14) and press Reset."; exit 1
 
 flash: $(BUILD)/$(TARGET).hex check-tools

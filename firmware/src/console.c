@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <util/atomic.h>
 #include <util/delay.h>
 
 #ifndef MOTOR_CURRENT_MA
@@ -203,12 +204,66 @@ static void show_setting(const char *name_P, const uint16_t *val, const char *un
 
 /* ---- Commands -------------------------------------------------------- */
 
+/* line x3200 y-1600 z2r: coordinated move. Each argument is an axis letter
+ * and a microstep count; a trailing r means revolutions instead. */
+static void cmd_line(uint8_t argc, char **argv)
+{
+    int32_t steps[NUM_AXES] = { 0 };
+    uint16_t sps[NUM_AXES];
+    uint32_t acc[NUM_AXES];
+    uint8_t mask = 0;
+    for (uint8_t k = 0; k < argc; k++) {
+        char *t = argv[k];
+        uint8_t m = 0;
+        const char *p = memchr(axis_name, *t | 0x20, NUM_AXES);
+        if (p)
+            m = 1u << (p - axis_name);
+        char *end;
+        long n = strtol(t + 1, &end, 10);
+        bool revs = (*end | 0x20) == 'r';
+        if (revs)
+            end++;
+        if (!m || end == t + 1 || *end || (mask & m)) {
+            say("usage: line <axis><steps>..., e.g. line x3200 y-1600, "
+                "or line x2r y-1r for revolutions; each axis once\n");
+            return;
+        }
+        if (revs ? labs(n) > 10000 : labs(n) > 10000L * (long)STEPS_PER_REV) {
+            say("error: %s too far (limit 10000 rev)\n", t);
+            return;
+        }
+        mask |= m;
+        steps[p - axis_name] = revs ? n * (int32_t)STEPS_PER_REV : n;
+    }
+    for (uint8_t i = 0; i < NUM_AXES; i++)
+        if (!steps[i])
+            mask &= ~(1u << i);         /* x0 takes no part */
+    if (!mask) {
+        say("usage: line <axis><steps>..., e.g. line x3200 y-1600\n");
+        return;
+    }
+    if (!ready_to_move(mask))
+        return;
+    for (uint8_t i = 0; i < NUM_AXES; i++) {
+        sps[i] = sps_for_rpm(rpm[i]);
+        acc[i] = accel_steps(i);
+    }
+    if (stepper_line(steps, sps, acc)) {
+        reporting |= mask;
+        say("ok\n");
+    } else {
+        say("error: another line is still running\n");
+    }
+}
+
 static void cmd_help(void)
 {
     say("commands; [axes] is any of x y z e (e.g. xy), or all (the default):\n"
         "  status                position, settings, endstops, DAC\n"
         "  move [axes] <steps>   relative move in microsteps (negative = reverse)\n"
         "  rev [axes] <n>        relative move of n revolutions\n"
+        "  line x<n> y<n> ...    coordinated move: axes start and finish together\n"
+        "                        (n in microsteps; n followed by r = revolutions)\n"
         "  stop [axes]           decelerate to a stop (Ctrl-C stops all)\n"
         "  speed [axes] [rpm]    top speed, 1-%u\n"
         "  accel [axes] [rev/s^2] acceleration, 1-%u\n"
@@ -265,24 +320,38 @@ static void cmd_setting(const char *name_P, uint16_t *val, const char *unit_P,
 
 static void execute(char *s)
 {
-    char *cmd = strtok(s, " \t");
-    char *arg = strtok(NULL, " \t");
-    char *arg2 = strtok(NULL, " \t");
+    char *argv[6];
+    uint8_t argc = 0;
     int32_t v;
 
-    if (!cmd)
+    for (char *t = strtok(s, " \t"); t; t = strtok(NULL, " \t")) {
+        if (argc == sizeof argv / sizeof argv[0]) {
+            say("error: too many arguments\n");
+            return;
+        }
+        argv[argc++] = t;
+    }
+    if (!argc)
         return;
+
+    char *cmd = argv[0];
+    if (!strcmp_P(cmd, PSTR("line"))) {
+        cmd_line(argc - 1, argv + 1);
+        return;
+    }
+    char *arg = argc > 1 ? argv[1] : NULL;
+    char *arg2 = argc > 2 ? argv[2] : NULL;
 
     /* Optional axis list first; default all axes. */
     uint8_t mask = parse_axes(arg);
     bool had_axes = mask != 0;
     if (mask) {
         arg = arg2;
-        arg2 = strtok(NULL, " \t");
+        arg2 = argc > 3 ? argv[3] : NULL;
     } else {
         mask = ALL_AXES;
     }
-    if (arg2) {
+    if (arg2 || argc > 4) {
         if (had_axes || parse_axes(arg2))
             say("error: too many arguments\n");
         else
@@ -472,10 +541,14 @@ static void run_demo(void)
 /* One line for every axis that finished since the last poll. */
 static void report_done(void)
 {
+    /* Snapshot all axes at once, so the axes of a line (which finish on
+     * the same interrupt) are reported together. */
     uint8_t finished = 0;
-    FOR_AXES(reporting, i)
-        if (!stepper_busy(i))
-            finished |= 1u << i;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        FOR_AXES(reporting, i)
+            if (!stepper_busy(i))
+                finished |= 1u << i;
+    }
     if (!finished)
         return;
     reporting &= ~finished;
