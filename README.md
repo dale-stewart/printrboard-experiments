@@ -56,8 +56,9 @@ make
 
 Flash:
 
-1. Connect 12 V and USB. Plug a stepper into **MOT-X** (JP9). Only plug or
-   unplug motors with the power off: doing it live can kill an A4982.
+1. Connect 12 V and USB. Plug steppers into **MOT-X/Y/Z/E** (JP9, JP1, JP3,
+   JP5). Only plug or unplug motors with the power off: doing it live can
+   kill an A4982.
 2. Put the board in DFU mode: fit a jumper on **BOOT** (JP14) and press
    **Reset**. `lsusb` should show `03eb:2ffb Atmel Corp. at90usb AVR DFU bootloader`.
 3. Optional: `make backup` saves the current flash as `backup-<date>.hex`.
@@ -87,35 +88,42 @@ Any terminal works (`screen /dev/ttyACM0`, picocom, ...); the baud rate is
 ignored.
 
 ```
-Printrboard F5 console (built Dec  2 2026 13:40:12)
+Printrboard F5 console (built Dec  2 2026 14:04:09)
 type help for commands
-> rev 2
+> rev xy 2
 ok
 > 
-done, position 6400
+done: x 6400, y 6400
 > status
-motor:    enabled, idle
-position: 6400 microsteps (2.00 rev)
-current:  400 mA, DAC ok
+axis  driver    state   position              current  speed     accel
+x     enabled   idle         6400 (2.00 rev)   400 mA   60 rpm    2 rev/s^2
+y     enabled   idle         6400 (2.00 rev)   400 mA   60 rpm    2 rev/s^2
+z     released  idle            0 (0.00 rev)   400 mA   60 rpm    2 rev/s^2
+e     released  idle            0 (0.00 rev)   400 mA   60 rpm    2 rev/s^2
 ...
 ```
 
+The four motor outputs are independent: each axis runs its own move with
+its own speed, acceleration and current, at the same time as the others.
+Commands take an optional axis list: any of `x y z e` (`x`, `xz`, `yze`),
+or `all`. Without one, a command applies to all four axes.
+
 | Command | |
 |---|---|
-| `status` | position, current, speed, endstop inputs, DAC state |
-| `move <steps>` | relative move in microsteps; negative reverses |
-| `rev <n>` | relative move of n revolutions |
-| `stop` | decelerate to a stop; Ctrl-C does the same |
-| `speed <rpm>` | top speed for later moves (max 150 at 1/16 stepping) |
-| `accel <rev/s²>` | acceleration for later moves |
-| `current <mA>` | motor current, 0–1500; also retries a DAC that didn't answer |
-| `zero` | call the current position 0 |
-| `off` | release the motor (moves enable it automatically) |
-| `demo` | the old back-and-forth demo, until any key |
+| `status` | per-axis position, current, speed; endstop inputs; DAC state |
+| `move [axes] <steps>` | relative move in microsteps; negative reverses |
+| `rev [axes] <n>` | relative move of n revolutions |
+| `stop [axes]` | decelerate to a stop; Ctrl-C stops all axes |
+| `speed [axes] [rpm]` | top speed for later moves (max 150 at 1/16 stepping); no value shows it |
+| `accel [axes] [rev/s²]` | acceleration for later moves |
+| `current [axes] [mA]` | motor current, 0–1500; also retries a DAC that didn't answer |
+| `zero [axes]` | call the current position 0 |
+| `off [axes]` | release the motors (moves enable them automatically) |
+| `demo [axes]` | the back-and-forth demo, until any key |
 | `boot` | restart into the DFU bootloader (what `make dfu` sends) |
 
-Each finished move prints `done, position N`, so scripts can wait for it.
-The motor stays released after power-up until the first move.
+Finished moves print `done: x 3200, y -800`, so scripts can wait for them.
+Motors stay released after power-up until their first move.
 
 The firmware ignores the port until a terminal opens it, and drops output
 if the terminal stops reading, so it never stalls waiting on the PC.
@@ -128,7 +136,7 @@ automatically):
 
 | Variable | Default | |
 |---|---|---|
-| `MOTOR_CURRENT_MA` | 400 | per-phase current; firmware refuses > 1500 |
+| `MOTOR_CURRENT_MA` | 400 | per-phase current, all axes; firmware refuses > 1500 |
 | `DEMO_RPM` | 60 | top speed |
 | `DEMO_ACCEL_RPS2` | 2 | acceleration, rev/s² |
 | `DEMO_REVS` | 1 | revolutions per demo move |
@@ -153,8 +161,8 @@ Start low on current and raise it if the motor skips. A good target is around
   current. `current <mA>` retries it.
 - Motor buzzes but doesn't turn: speed or acceleration too high, or current
   too low.
-- Coils mis-paired: the motor vibrates in place. On MOT-X, pins 1–2 are one
-  coil (A4982 OUT2B, OUT2A) and pins 3–4 the other (OUT1A, OUT1B). With a
+- Coils mis-paired: the motor vibrates in place. On every MOT connector,
+  pins 1–2 are one coil (A4982 OUT2B, OUT2A) and pins 3–4 the other (OUT1A, OUT1B). With a
   meter, the two wires of one coil read a few ohms; wires from different
   coils read open. Reversing one coil just reverses direction.
 
@@ -183,9 +191,13 @@ the bootloader area.
   bootloader often refuses to read it back (its security bit), so it's of
   limited use; `status` reports the USB PLL setting (`PLLCSR 0x16` is
   correct for the AT90USB1286 with a 16 MHz crystal).
-- `stepper.c`: Timer1 compare interrupt, one STEP pulse per interrupt, with
-  trapezoidal acceleration using David Austin's real-time ramp algorithm.
-  Range is about 31 to 8000 steps/s.
+- `stepper.c`: four independent step generators. Timer1 and Timer3 run
+  freely at 2 MHz; each axis owns a compare channel (X Timer1 A, Y Timer1 B,
+  Z Timer1 C, E Timer3 A) whose interrupt pulses STEP and schedules the next
+  one. Speeds follow a trapezoid updated every 1 ms (one division per moving
+  axis per ms, not per step), and deceleration mirrors the steps spent
+  accelerating. Range is about 31 to 8000 steps/s per axis. By estimate
+  (not measured), all four ramping at full speed take under half the CPU.
 - `mcp4728.c` / `twi.c`: I²C master and the DAC's single-channel write. The
   DAC's EEPROM is never written, so the power-on defaults stay as they were.
 - Current: `I = VREF / (8 × 0.11 Ω)`. With the DAC on its internal 2.048 V

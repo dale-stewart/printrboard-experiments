@@ -1,5 +1,6 @@
 #include "system.h"
 #include "board.h"
+#include "stepper.h"
 #include "usb_serial.h"
 
 #include <avr/boot.h>
@@ -60,6 +61,7 @@ static volatile uint32_t ms;
 ISR(TIMER0_COMPA_vect)
 {
     ms++;
+    stepper_tick();                 /* motor speed profiles */
 }
 
 uint32_t millis(void)

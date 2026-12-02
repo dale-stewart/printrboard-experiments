@@ -1,9 +1,10 @@
 /*
  * Command console on the USB serial port.
  *
- * Line-based: type a command and press Enter. Ctrl-C stops any motion.
- * Replies are plain text; a finished move prints "done, position N" so
- * scripts can wait for it.
+ * Line-based: type a command and press Enter. Ctrl-C stops all motion.
+ * Most commands take an optional axis list (x, y, z, e in any combination,
+ * or "all"); without one they apply to all four axes. Replies are plain
+ * text; finished moves print "done: x 3200, y -800" so scripts can wait.
  */
 #include "console.h"
 #include "board.h"
@@ -52,23 +53,29 @@ _Static_assert(DEMO_RPM > 0 && DEMO_RPM <= MAX_RPM,
                "DEMO_RPM too high for the step generator at this microstepping");
 _Static_assert(DEMO_ACCEL_RPS2 > 0 && DEMO_ACCEL_RPS2 <= MAX_ACCEL_RPS2, "DEMO_ACCEL_RPS2 out of range");
 
+static const char axis_name[NUM_AXES] = { 'x', 'y', 'z', 'e' };
+static const uint8_t dac_channel[NUM_AXES] = { DAC_CH_X, DAC_CH_Y, DAC_CH_Z, DAC_CH_E };
+#define ALL_AXES 0x0F
+
 static bool dac_ok;
-static uint16_t current_ma = MOTOR_CURRENT_MA;
-static uint16_t rpm = DEMO_RPM;
-static uint16_t accel_rps2 = DEMO_ACCEL_RPS2;
+static uint16_t current_ma[NUM_AXES] = { MOTOR_CURRENT_MA, MOTOR_CURRENT_MA, MOTOR_CURRENT_MA, MOTOR_CURRENT_MA };
+static uint16_t rpm[NUM_AXES] = { DEMO_RPM, DEMO_RPM, DEMO_RPM, DEMO_RPM };
+static uint16_t accel_rps2[NUM_AXES] = { DEMO_ACCEL_RPS2, DEMO_ACCEL_RPS2, DEMO_ACCEL_RPS2, DEMO_ACCEL_RPS2 };
 
 static bool was_connected;
-static bool reporting;            /* a move we started: say when it ends */
-static bool demo;
-static bool demo_moving;          /* else pausing until demo_wait_until */
-static int8_t demo_dir;
-static uint32_t demo_wait_until;
+static uint8_t reporting;         /* axes whose finished move we announce */
+static uint8_t demo;              /* axes running the demo */
+static uint8_t demo_moving;       /* of those, the ones mid-move (else pausing) */
+static int8_t demo_dir[NUM_AXES];
+static uint32_t demo_wait_until[NUM_AXES];
 
 #define LINE_MAX 48
 static char line[LINE_MAX + 1];
 static uint8_t line_len;
 static uint8_t esc_state;         /* skipping an ANSI escape (arrow keys) */
 static char prev_char;
+
+#define FOR_AXES(mask, i) for (uint8_t i = 0; i < NUM_AXES; i++) if ((mask) & (1u << i))
 
 /* ---- Output ---------------------------------------------------------- */
 
@@ -92,52 +99,66 @@ static void prompt(void)
         putchar(line[i]);
 }
 
-/* Print a message that isn't a reply to the line being typed: start a fresh
- * line, then put the prompt and the partial input back. */
-#define notify(fmt, ...) do { say("\r\n" fmt "\n", ##__VA_ARGS__); prompt(); } while (0)
-
-static uint16_t sps_for_rpm(uint16_t r)  { return (uint32_t)r * STEPS_PER_REV / 60; }
-static uint32_t accel_steps(void)        { return (uint32_t)accel_rps2 * STEPS_PER_REV; }
+static uint16_t sps_for_rpm(uint16_t r)      { return (uint32_t)r * STEPS_PER_REV / 60; }
+static uint32_t accel_steps(uint8_t axis)    { return (uint32_t)accel_rps2[axis] * STEPS_PER_REV; }
 
 /* ---- Motion helpers -------------------------------------------------- */
 
-static bool apply_current(uint16_t ma)
+static bool apply_current(uint8_t axis, uint16_t ma)
 {
-    bool ok = mcp4728_set(MCP4728_ADDR, DAC_CH_X, mcp4728_code_for_ma(ma, RSENSE_MILLIOHM));
-    /* Unused axes get 0 V; their drivers stay disabled anyway. */
-    ok = ok && mcp4728_set(MCP4728_ADDR, DAC_CH_Y, 0);
-    ok = ok && mcp4728_set(MCP4728_ADDR, DAC_CH_Z, 0);
-    ok = ok && mcp4728_set(MCP4728_ADDR, DAC_CH_E, 0);
-    return ok;
+    return mcp4728_set(MCP4728_ADDR, dac_channel[axis],
+                       mcp4728_code_for_ma(ma, RSENSE_MILLIOHM));
 }
 
-/* Common checks before any move. Prints the reason and returns false if the
- * motor can't move now. */
-static bool ready_to_move(void)
+/* Checks before moving the axes in `mask`. Prints the reason and returns
+ * false if they can't move now; otherwise enables their drivers. */
+static bool ready_to_move(uint8_t mask)
 {
     if (!dac_ok) {
-        say("error: motor current DAC not responding; motor stays off "
+        say("error: motor current DAC not responding; motors stay off "
             "(retry with: current <mA>)\n");
         return false;
     }
-    if (stepper_busy()) {
-        say("error: still moving (stop first)\n");
-        return false;
+    bool ok = true;
+    FOR_AXES(mask, i) {
+        if (stepper_busy(i)) {
+            say("error: %c still moving (stop first)\n", axis_name[i]);
+            ok = false;
+        }
     }
-    if (!stepper_enabled()) {
-        stepper_enable(true);
-        _delay_ms(2);               /* A4982 output-enable to step: generous */
+    if (!ok)
+        return false;
+    bool waited = false;
+    FOR_AXES(mask, i) {
+        if (!stepper_enabled(i)) {
+            stepper_enable(i, true);
+            if (!waited) {
+                _delay_ms(2);           /* A4982 output-enable to step: generous */
+                waited = true;
+            }
+        }
     }
     return true;
 }
 
-static void start_move(int32_t steps)
+static void start_moves(uint8_t mask, int32_t steps)
 {
-    stepper_move(steps, sps_for_rpm(rpm), accel_steps());
-    reporting = true;
+    FOR_AXES(mask, i)
+        stepper_move(i, steps, sps_for_rpm(rpm[i]), accel_steps(i));
+    reporting |= mask;
 }
 
-/* ---- Commands -------------------------------------------------------- */
+static void stop_axes(uint8_t mask)
+{
+    demo &= ~mask;
+    FOR_AXES(mask, i) {
+        if (stepper_busy(i))
+            reporting |= 1u << i;
+        stepper_stop(i);
+    }
+}
+
+/* ---- Parsing --------------------------------------------------------- */
 
 static bool parse_int(const char *s, int32_t *v)
 {
@@ -151,57 +172,121 @@ static bool parse_int(const char *s, int32_t *v)
     return true;
 }
 
+/* "x", "xz", "all", ... -> bit mask; 0 if the token isn't an axis list. */
+static uint8_t parse_axes(const char *s)
+{
+    if (!s)
+        return 0;
+    if (!strcmp_P(s, PSTR("all")))
+        return ALL_AXES;
+    uint8_t mask = 0;
+    for (; *s; s++) {
+        const char *p = memchr(axis_name, *s | 0x20, NUM_AXES);
+        if (!p)
+            return 0;
+        mask |= 1u << (p - axis_name);
+    }
+    return mask;
+}
+
+/* Show a per-axis setting, e.g. "speed: x 60, y 60, z 60, e 60 rpm". */
+static void show_setting(const char *name_P, const uint16_t *val, const char *unit_P, uint8_t mask)
+{
+    printf_P(PSTR("%S:"), name_P);
+    bool first = true;
+    FOR_AXES(mask, i) {
+        say("%s %c %u", first ? "" : ",", axis_name[i], val[i]);
+        first = false;
+    }
+    printf_P(PSTR(" %S\n"), unit_P);
+}
+
+/* ---- Commands -------------------------------------------------------- */
+
 static void cmd_help(void)
 {
-    say("commands (motor on MOT-X):\n"
-        "  status             position, settings, endstops, DAC\n"
-        "  move <steps>       relative move in microsteps (negative = reverse)\n"
-        "  rev <n>            relative move of n revolutions\n"
-        "  stop               decelerate to a stop (also Ctrl-C)\n"
-        "  speed <rpm>        top speed, 1-%u\n"
-        "  accel <rev/s^2>    acceleration, 1-%u\n"
-        "  current <mA>       motor current, 0-%u\n"
-        "  zero               call the current position 0\n"
-        "  off                release the motor (no holding torque)\n"
-        "  demo               back and forth until any key\n"
-        "  boot               restart into the DFU bootloader to flash\n",
+    say("commands; [axes] is any of x y z e (e.g. xy), or all (the default):\n"
+        "  status                position, settings, endstops, DAC\n"
+        "  move [axes] <steps>   relative move in microsteps (negative = reverse)\n"
+        "  rev [axes] <n>        relative move of n revolutions\n"
+        "  stop [axes]           decelerate to a stop (Ctrl-C stops all)\n"
+        "  speed [axes] [rpm]    top speed, 1-%u\n"
+        "  accel [axes] [rev/s^2] acceleration, 1-%u\n"
+        "  current [axes] [mA]   motor current, 0-%u\n"
+        "  zero [axes]           call the current position 0\n"
+        "  off [axes]            release the motors (no holding torque)\n"
+        "  demo [axes]           back and forth until any key\n"
+        "  boot                  restart into the DFU bootloader to flash\n",
         MAX_RPM, MAX_ACCEL_RPS2, MAX_CURRENT_MA);
 }
 
 static void cmd_status(void)
 {
-    int32_t pos = stepper_position();
-    int32_t whole = pos / (int32_t)STEPS_PER_REV;
-    uint16_t frac = (uint16_t)((labs(pos) % STEPS_PER_REV) * 100 / STEPS_PER_REV);
-    say("motor:    %s, %s\n",
-        stepper_enabled() ? "enabled" : "released",
-        demo ? "demo running" : stepper_busy() ? "moving" : "idle");
-    say("position: %ld microsteps (%s%ld.%02u rev)\n",
-        (long)pos, (pos < 0 && whole == 0) ? "-" : "", (long)whole, frac);
-    say("current:  %u mA, DAC %s\n", current_ma, dac_ok ? "ok" : "NOT RESPONDING");
-    say("speed:    %u rpm (%u steps/s), accel %u rev/s^2\n",
-        rpm, sps_for_rpm(rpm), accel_rps2);
-    say("stepping: %u full steps/rev x %u microsteps\n", FULL_STEPS_PER_REV, MICROSTEPS);
+    say("axis  driver    state   position              current  speed     accel\n");
+    for (uint8_t i = 0; i < NUM_AXES; i++) {
+        int32_t pos = stepper_position(i);
+        int32_t whole = pos / (int32_t)STEPS_PER_REV;
+        uint16_t frac = (uint16_t)((labs(pos) % STEPS_PER_REV) * 100 / STEPS_PER_REV);
+        say("%c     %-8s  %-6s  %9ld (%s%ld.%02u rev)  %4u mA  %3u rpm  %3u rev/s^2\n",
+            axis_name[i],
+            stepper_enabled(i) ? "enabled" : "released",
+            (demo & (1u << i)) ? "demo" : stepper_busy(i) ? "moving" : "idle",
+            (long)pos, (pos < 0 && whole == 0) ? "-" : "", (long)whole, frac,
+            current_ma[i], rpm[i], accel_rps2[i]);
+    }
+    say("DAC %s; %u full steps/rev x %u microsteps\n",
+        dac_ok ? "ok" : "NOT RESPONDING (motors stay off)", FULL_STEPS_PER_REV, MICROSTEPS);
     say("endstops: X %s, Y %s, Z %s (raw input level)\n",
         (X_STOP_PIN & _BV(X_STOP_BIT)) ? "high" : "low",
         (Y_STOP_PIN & _BV(Y_STOP_BIT)) ? "high" : "low",
         (Z_STOP_PIN & _BV(Z_STOP_BIT)) ? "high" : "low");
-    say("uptime:   %lu s; bootloader at 0x%05lX; PLLCSR 0x%02X\n",
+    say("uptime %lu s; bootloader at 0x%05lX; PLLCSR 0x%02X\n",
         (unsigned long)(millis() / 1000), (unsigned long)bootloader_address(),
         usb_pll_config());
+}
+
+/* speed / accel / current: show, or set for the given axes. */
+static void cmd_setting(const char *name_P, uint16_t *val, const char *unit_P,
+                        uint8_t mask, const char *arg, int32_t lo, int32_t hi)
+{
+    int32_t v;
+    if (!arg) {
+        show_setting(name_P, val, unit_P, mask);
+        return;
+    }
+    if (!parse_int(arg, &v) || v < lo || v > hi) {
+        printf_P(PSTR("usage: %S [axes] <%S>, %ld-%ld\n"), name_P, unit_P, (long)lo, (long)hi);
+        return;
+    }
+    FOR_AXES(mask, i)
+        val[i] = v;
+    say("ok (next move)\n");
 }
 
 static void execute(char *s)
 {
     char *cmd = strtok(s, " \t");
     char *arg = strtok(NULL, " \t");
-    char *extra = strtok(NULL, " \t");
+    char *arg2 = strtok(NULL, " \t");
     int32_t v;
 
     if (!cmd)
         return;
-    if (extra) {
-        say("error: too many arguments\n");
+
+    /* Optional axis list first; default all axes. */
+    uint8_t mask = parse_axes(arg);
+    bool had_axes = mask != 0;
+    if (mask) {
+        arg = arg2;
+        arg2 = strtok(NULL, " \t");
+    } else {
+        mask = ALL_AXES;
+    }
+    if (arg2) {
+        if (had_axes || parse_axes(arg2))
+            say("error: too many arguments\n");
+        else
+            say("error: '%s' is not an axis list (any of x y z e, or all)\n", arg);
         return;
     }
 
@@ -211,76 +296,84 @@ static void execute(char *s)
         cmd_status();
     } else if (!strcmp_P(cmd, PSTR("move"))) {
         if (!parse_int(arg, &v) || v == 0) {
-            say("usage: move <steps>, e.g. move 3200 or move -800\n");
-        } else if (ready_to_move()) {
-            start_move(v);
+            say("usage: move [axes] <steps>, e.g. move 3200 or move xy -800\n");
+        } else if (ready_to_move(mask)) {
+            start_moves(mask, v);
             say("ok\n");
         }
     } else if (!strcmp_P(cmd, PSTR("rev"))) {
         if (!parse_int(arg, &v) || v == 0 || labs(v) > 10000) {
-            say("usage: rev <n>, n = -10000..10000, not 0\n");
-        } else if (ready_to_move()) {
-            start_move(v * (int32_t)STEPS_PER_REV);
+            say("usage: rev [axes] <n>, n = -10000..10000, not 0\n");
+        } else if (ready_to_move(mask)) {
+            start_moves(mask, v * (int32_t)STEPS_PER_REV);
             say("ok\n");
         }
     } else if (!strcmp_P(cmd, PSTR("stop"))) {
-        demo = false;
-        stepper_stop();
+        stop_axes(mask);
         say("ok\n");
     } else if (!strcmp_P(cmd, PSTR("speed"))) {
-        if (!arg) {
-            say("speed: %u rpm\n", rpm);
-        } else if (!parse_int(arg, &v) || v < 1 || v > MAX_RPM) {
-            say("usage: speed <rpm>, 1-%u\n", MAX_RPM);
-        } else {
-            rpm = v;
-            say("ok (next move)\n");
-        }
+        cmd_setting(PSTR("speed"), rpm, PSTR("rpm"), mask, arg, 1, MAX_RPM);
     } else if (!strcmp_P(cmd, PSTR("accel"))) {
-        if (!arg) {
-            say("accel: %u rev/s^2\n", accel_rps2);
-        } else if (!parse_int(arg, &v) || v < 1 || v > MAX_ACCEL_RPS2) {
-            say("usage: accel <rev/s^2>, 1-%u\n", MAX_ACCEL_RPS2);
-        } else {
-            accel_rps2 = v;
-            say("ok (next move)\n");
-        }
+        cmd_setting(PSTR("accel"), accel_rps2, PSTR("rev/s^2"), mask, arg, 1, MAX_ACCEL_RPS2);
     } else if (!strcmp_P(cmd, PSTR("current"))) {
         if (!arg) {
-            say("current: %u mA\n", current_ma);
+            show_setting(PSTR("current"), current_ma, PSTR("mA"), mask);
         } else if (!parse_int(arg, &v) || v < 0 || v > MAX_CURRENT_MA) {
-            say("usage: current <mA>, 0-%u\n", MAX_CURRENT_MA);
+            say("usage: current [axes] <mA>, 0-%u\n", MAX_CURRENT_MA);
         } else {
-            dac_ok = apply_current(v);
-            if (dac_ok) {
-                current_ma = v;
+            bool ok = true;
+            FOR_AXES(mask, i) {
+                if (apply_current(i, v))
+                    current_ma[i] = v;
+                else
+                    ok = false;
+            }
+            dac_ok = ok;
+            if (ok) {
                 say("ok, VREF %u mV\n", mcp4728_code_for_ma(v, RSENSE_MILLIOHM) / 2);
             } else {
-                stepper_stop();
+                stop_axes(ALL_AXES);
                 say("error: DAC not responding; moves are refused until it does\n");
             }
         }
     } else if (!strcmp_P(cmd, PSTR("zero"))) {
-        if (stepper_busy()) {
-            say("error: still moving\n");
-        } else {
-            stepper_set_position(0);
+        bool ok = true;
+        FOR_AXES(mask, i) {
+            if (stepper_busy(i)) {
+                say("error: %c still moving\n", axis_name[i]);
+                ok = false;
+            }
+        }
+        if (ok) {
+            FOR_AXES(mask, i)
+                stepper_set_position(i, 0);
             say("ok\n");
         }
     } else if (!strcmp_P(cmd, PSTR("off"))) {
-        if (stepper_busy()) {
-            say("error: still moving (stop first)\n");
-        } else {
-            stepper_enable(false);
-            say("ok, motor released\n");
+        bool ok = true;
+        FOR_AXES(mask, i) {
+            if (stepper_busy(i)) {
+                say("error: %c still moving (stop first)\n", axis_name[i]);
+                ok = false;
+            }
+        }
+        if (ok) {
+            FOR_AXES(mask, i)
+                stepper_enable(i, false);
+            say("ok, released\n");
         }
     } else if (!strcmp_P(cmd, PSTR("demo"))) {
-        if (ready_to_move()) {
-            demo = true;
-            demo_moving = false;
-            demo_dir = 1;
-            demo_wait_until = millis();
-            say("demo: %u rev each way at %u rpm; press any key to stop\n", DEMO_REVS, rpm);
+        if (arg) {
+            say("usage: demo [axes]\n");
+        } else if (ready_to_move(mask)) {
+            uint32_t now = millis();
+            FOR_AXES(mask, i) {
+                demo_dir[i] = 1;
+                demo_wait_until[i] = now;
+            }
+            demo = mask;
+            demo_moving = 0;
+            say("demo: %u rev each way; press any key to stop\n", DEMO_REVS);
         }
     } else if (!strcmp_P(cmd, PSTR("boot"))) {
         say("restarting into the DFU bootloader (03eb:2ffb)\n");
@@ -300,9 +393,7 @@ static void handle_char(char c)
     prev_char = c;
 
     if (demo) {                     /* any key ends the demo */
-        demo = false;
-        stepper_stop();
-        reporting = true;
+        stop_axes(demo);
         say("\ndemo stopping\n");
         if (c != '\r' && c != '\n')
             return;
@@ -321,7 +412,7 @@ static void handle_char(char c)
         esc_state = 1;
         return;
     case 0x03:                      /* Ctrl-C */
-        stepper_stop();
+        stop_axes(ALL_AXES);
         line_len = 0;
         say("^C\n");
         prompt();
@@ -360,6 +451,44 @@ void console_init(bool ok)
     stdout = &out;
 }
 
+static void run_demo(void)
+{
+    FOR_AXES(demo, i) {
+        uint8_t bit = 1u << i;
+        if (demo_moving & bit) {
+            if (!stepper_busy(i)) {         /* move finished: pause */
+                demo_moving &= ~bit;
+                demo_wait_until[i] = millis() + DEMO_PAUSE_MS;
+            }
+        } else if ((int32_t)(millis() - demo_wait_until[i]) >= 0) {
+            stepper_move(i, demo_dir[i] * (int32_t)(DEMO_REVS * STEPS_PER_REV),
+                         sps_for_rpm(rpm[i]), accel_steps(i));
+            demo_dir[i] = -demo_dir[i];
+            demo_moving |= bit;
+        }
+    }
+}
+
+/* One line for every axis that finished since the last poll. */
+static void report_done(void)
+{
+    uint8_t finished = 0;
+    FOR_AXES(reporting, i)
+        if (!stepper_busy(i))
+            finished |= 1u << i;
+    if (!finished)
+        return;
+    reporting &= ~finished;
+    say("\r\ndone:");
+    bool first = true;
+    FOR_AXES(finished, i) {
+        say("%s %c %ld", first ? "" : ",", axis_name[i], (long)stepper_position(i));
+        first = false;
+    }
+    say("\n");
+    prompt();
+}
+
 void console_poll(void)
 {
     /* Greet each time a terminal opens the port. */
@@ -368,7 +497,7 @@ void console_poll(void)
         _delay_ms(10);              /* some terminals open, then configure */
         say("\nPrintrboard F5 console (built " __DATE__ " " __TIME__ ")\n");
         if (!dac_ok)
-            say("warning: motor current DAC not responding; motor stays off\n");
+            say("warning: motor current DAC not responding; motors stay off\n");
         say("type help for commands\n");
         line_len = 0;
         prompt();
@@ -379,24 +508,9 @@ void console_poll(void)
     while ((c = usb_serial_getchar()) >= 0)
         handle_char((char)c);
 
-    if (demo) {
-        if (demo_moving) {
-            if (!stepper_busy()) {          /* move finished: pause */
-                demo_moving = false;
-                demo_wait_until = millis() + DEMO_PAUSE_MS;
-            }
-        } else if ((int32_t)(millis() - demo_wait_until) >= 0) {
-            stepper_move(demo_dir * (int32_t)(DEMO_REVS * STEPS_PER_REV),
-                         sps_for_rpm(rpm), accel_steps());
-            demo_dir = -demo_dir;
-            demo_moving = true;
-        }
-    }
-
-    if (reporting && !stepper_busy()) {
-        reporting = false;
-        notify("done, position %ld", (long)stepper_position());
-    }
+    if (demo)
+        run_demo();
+    report_done();
 
     usb_serial_flush();
 }

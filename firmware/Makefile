@@ -115,8 +115,12 @@ trace-read: check-tools
 	  sed 's/../& /g; s/^/EEPROM 0-5: /'
 
 .PHONY: launch
+# dfu-programmer sometimes reports an error here because the bootloader
+# resets into the application before answering; that's still a success.
 launch:
-	$(DFU) $(MCU) launch
+	@$(DFU) $(MCU) launch 2>/dev/null; sleep 1; \
+	if $(DFU_PRESENT); then echo "The bootloader is still running. Remove the BOOT jumper and press Reset."; exit 1; fi; \
+	echo "Started the firmware."
 
 # Read the current application out of the chip. Fails if the security bit is
 # set (the bootloader answers reads with errWRITE): the Printrbot-shipped
