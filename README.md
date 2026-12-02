@@ -233,7 +233,9 @@ into `kicad-revF5-project/3d/`. The polyfuse uses KiCad's 1812 resistor body.
 
 ## License
 
+Firmware, tools and documentation: [MIT](LICENSE).
+
 The hardware design files (everything under `hardware/`) are by Laine
 Walker-Avina / Printrbot, licensed
 [CC BY-SA 3.0](http://creativecommons.org/licenses/by-sa/3.0/); derived
-KiCad files carry the same license.
+KiCad files and the board renders in `docs/images/` carry the same license.
