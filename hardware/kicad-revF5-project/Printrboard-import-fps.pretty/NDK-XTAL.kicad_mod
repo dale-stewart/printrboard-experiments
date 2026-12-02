@@ -1,0 +1,123 @@
+(footprint "NDK-XTAL"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at -2.8 -1.8 0)
+		(layer "F.Fab")
+		(uuid "4bf8e69f-2cc4-4a32-8d4e-08d8f9c7d7ca")
+		(effects
+			(font
+				(size 1.016 1.016)
+				(thickness 0.254)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "NDK-XTAL"
+		(at -2.8 3 0)
+		(layer "F.Fab")
+		(uuid "223241a5-d40c-40b1-9c9a-e9a0443efa42")
+		(effects
+			(font
+				(size 1.016 1.016)
+				(thickness 0.254)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "da2f6ba0-1f93-4107-8eeb-b50b7b75c374")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "53b1b966-70a7-452a-98f4-bc9b9967a814")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -2.8 -1.6)
+		(end 2.8 -1.6)
+		(stroke
+			(width 0.127)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "e0be7a53-7c79-48e0-807e-357370b21283")
+	)
+	(fp_line
+		(start -2.8 1.6)
+		(end -2.8 -1.6)
+		(stroke
+			(width 0.127)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "5ed8a8a0-4358-4a11-8b5e-a09aa195bf72")
+	)
+	(fp_line
+		(start 2.8 -1.6)
+		(end 2.8 1.6)
+		(stroke
+			(width 0.127)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "7c68588c-938b-4160-8930-390a5385205c")
+	)
+	(fp_line
+		(start 2.8 1.6)
+		(end -2.8 1.6)
+		(stroke
+			(width 0.127)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "bc6a0e94-c95b-4c9a-915b-484868b02539")
+	)
+	(pad "P$1" smd rect
+		(at -2 0)
+		(size 2 2.4)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(solder_mask_margin 0.0508)
+		(solder_paste_margin 0)
+		(thermal_bridge_angle 0)
+		(uuid "5c38809d-c243-43a2-a025-c9eb5051d955")
+	)
+	(pad "P$2" smd rect
+		(at 2 0)
+		(size 2 2.4)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(solder_mask_margin 0.0508)
+		(solder_paste_margin 0)
+		(thermal_bridge_angle 0)
+		(uuid "5baf6dd9-582c-4a44-a895-1faaa9fdb444")
+	)
+	(embedded_fonts no)
+	(model "${KICAD10_3DMODEL_DIR}/Crystal.3dshapes/Crystal_SMD_5032-2Pin_5.0x3.2mm.step"
+		(offset
+			(xyz 0.0000 -0.0000 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

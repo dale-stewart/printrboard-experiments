@@ -1,0 +1,233 @@
+# Printrboard Rev F5 experiments
+
+Repurposing a Printrboard Rev F5 (the controller from a Printrbot 3D printer):
+bare-metal firmware built and flashed from the command line, plus the board's
+design files converted from Eagle to KiCad.
+
+```
+firmware/            avr-gcc firmware + Makefile (build / flash / backup)
+  src/board.h        pin map, read from the Rev F5 schematic
+hardware/
+  eagle-revF5/       original Eagle files at upstream tag revF5
+  kicad-revF5/       KiCad 10 conversion of the board
+  printrboard-upstream/  clone of github.com/Printrbot/printrboard (reference)
+  Makefile           reproducible Eagle -> KiCad conversion
+tools/
+  setup-ubuntu.sh    installs the AVR toolchain + udev rule
+  eagle_netlist.py   dump nets/pins from an Eagle schematic
+  eagle_remap_layers.py  pre-pass that makes the board importable by kicad-cli
+```
+
+## The board
+
+| | |
+|---|---|
+| MCU | AT90USB1286, 16 MHz crystal, 128 KB flash |
+| Bootloader | Atmel DFU over USB (`03eb:2ffb`) |
+| Stepper drivers | 4x Allegro A4982, 1/16 microstep by default |
+| Motor current | set in software: MCP4728 I²C DAC drives each driver's VREF |
+| Power | 12 V in (screw terminal or PCIe 6-pin), on-board 5 V buck |
+
+**USB does not power the board.** The `USBPWR` solder jumper ships open, so
+the 12 V supply has to be connected even just to flash it.
+
+Upstream `master` is Rev F6/F7 (added a second fan port, USB-B footprint,
+different microSD socket). Everything here uses the `revF5` git tag, which
+matches this board.
+
+## Firmware quick start
+
+One-time setup (asks for sudo):
+
+```sh
+sh tools/setup-ubuntu.sh
+```
+
+Build:
+
+```sh
+cd firmware
+make
+```
+
+Flash:
+
+1. Connect 12 V and USB. Plug a stepper into **MOT-X** (JP9). Only plug or
+   unplug motors with the power off: doing it live can kill an A4982.
+2. Put the board in DFU mode: fit a jumper on **BOOT** (JP14) and press
+   **Reset**. `lsusb` should show `03eb:2ffb Atmel Corp. at90usb AVR DFU bootloader`.
+3. Optional: `make backup` saves the current flash as `backup-<date>.hex`.
+   On this board the Printrbot firmware was read-protected (security bit), so
+   it couldn't be saved; what it reported over serial is in
+   `docs/original-firmware.md`. Since the first erase the chip is unlocked,
+   so backups now work.
+4. `make flash`, then remove the BOOT jumper and press Reset (or `make launch`).
+
+The X motor turns one revolution forward, pauses, turns back, and repeats.
+
+### Tunables
+
+Pass them to `make` (a change rebuilds automatically):
+
+| Variable | Default | |
+|---|---|---|
+| `MOTOR_CURRENT_MA` | 400 | per-phase current; firmware refuses > 1500 |
+| `DEMO_RPM` | 60 | top speed |
+| `DEMO_ACCEL_RPS2` | 2 | acceleration, rev/s² |
+| `DEMO_REVS` | 1 | revolutions per move |
+| `DEMO_PAUSE_MS` | 500 | pause between moves |
+| `MICROSTEPS` | 16 | must match the MS-X solder jumpers |
+| `FULL_STEPS_PER_REV` | 200 | 1.8° motor |
+
+```sh
+make flash MOTOR_CURRENT_MA=700 DEMO_RPM=120
+```
+
+Start low on current and raise it if the motor skips. A good target is around
+70% of the motor's rated phase current.
+
+### If the motor doesn't move
+
+- No 12 V: the drivers have no motor supply (and with `USBPWR` open, the MCU
+  isn't running either).
+- DAC not answering: if the MCP4728 doesn't acknowledge on I²C, the firmware
+  leaves the drivers disabled on purpose rather than run at an unknown current.
+  There's no user LED, so this is silent; a USB serial console is the obvious
+  next step.
+- Motor buzzes but doesn't turn: speed or acceleration too high, or current
+  too low.
+- Coils mis-paired: the motor vibrates in place. On MOT-X, pins 1–2 are one
+  coil (A4982 OUT2B, OUT2A) and pins 3–4 the other (OUT1A, OUT1B). With a
+  meter, the two wires of one coil read a few ohms; wires from different
+  coils read open. Reversing one coil just reverses direction.
+
+### Without the bootloader
+
+If the DFU bootloader is gone, use an ISP programmer on the 6-pin ICSP header
+(JP4): `make flash-isp ISP_PROGRAMMER=usbasp`. An ISP chip erase also wipes
+the bootloader area.
+
+## How the firmware works
+
+- `main.c`: sets the clock to 16 MHz, puts every output in a safe state
+  (heater and fan MOSFETs off, all four drivers disabled), programs the X
+  current through the DAC, then loops the demo.
+- `stepper.c`: Timer1 compare interrupt, one STEP pulse per interrupt, with
+  trapezoidal acceleration using David Austin's real-time ramp algorithm.
+  Range is about 31 to 8000 steps/s.
+- `mcp4728.c` / `twi.c`: I²C master and the DAC's single-channel write. The
+  DAC's EEPROM is never written, so the power-on defaults stay as they were.
+- Current: `I = VREF / (8 × 0.11 Ω)`. With the DAC on its internal 2.048 V
+  reference, 1 LSB is 0.5 mV, so 400 mA → 352 mV → code 704.
+
+The MOSFET outputs are named `!HOTBED`, `!HOTEND`, `!PWM-FAN` in the schematic,
+but they're active **high** (gate pull-downs). The firmware drives them low.
+
+To look up any other connection:
+
+```sh
+python3 tools/eagle_netlist.py hardware/eagle-revF5/Printrboard.sch --part U6
+python3 tools/eagle_netlist.py hardware/eagle-revF5/Printrboard.sch --net 'STOP'
+```
+
+## KiCad conversion
+
+### Board (done, from the command line)
+
+`hardware/kicad-revF5/Printrboard.kicad_pcb` was converted with `kicad-cli`
+and checked with DRC. To regenerate it: `cd hardware && make pcb`. That
+refuses to overwrite a board you've edited since.
+
+- 129 footprints, 4 copper layers, zones refilled; **0 unconnected items**.
+- `Printrboard.kicad_pro` carries the original Eagle rules (6 mil
+  clearance and track). Without them KiCad's 0.2 mm default flags ~80 false
+  violations.
+- Eagle user layers 121/122 (extra silkscreen and the logo bitmap) are
+  mapped to F.Silkscreen. Without that pre-pass the import produced a board
+  KiCad couldn't open.
+
+Known DRC errors, all expected:
+
+- **Shorts, clearance and mask bridges on MS-X/Y/Z/E**: these are the
+  microstep solder jumpers, intentionally bridged with copper. In KiCad they
+  could be redone as net-tie footprints.
+- **USB micro-B slots**: in this CLI conversion, Eagle's "Milling" outlines
+  for the shield tabs' plated slots are only on `Cmts.User`. They are fixed
+  in `kicad-revF5-project/`, where pads GND1/6/7/8 of J3 have oval
+  plated drills that cover each original drill plus its milling area:
+  0.9 × 0.5 mm (front tabs) and 1.275 × 0.6 mm (rear tabs).
+- A few starved thermals, one zone priority clash, one courtyard overlap
+  (C43/C44): cosmetic, and inherited from the original.
+
+### Schematic + board as one project (one GUI step)
+
+`kicad-cli` can't import Eagle schematics. KiCad 10 has no schematic-only
+import either: the GUI imports a whole Eagle project, converting the
+schematic and board together and linking them. That's the version to work in;
+the CLI-converted board above is a standalone check.
+
+```sh
+cd hardware && make gui-import
+```
+
+This stages a complete Eagle project (`.sch`, layer-remapped `.brd`,
+`eagle.epf`, libraries) in `hardware/kicad-revF5/build/gui-import/`. In the
+KiCad project manager choose **File → Import Non-KiCad Project → EAGLE
+Project…**, point it at that folder (select `Printrboard.sch` if it asks for
+a file), and give it an empty destination such as
+`hardware/kicad-revF5-project`. Because the board is pre-remapped, you
+shouldn't get layer-mapping prompts.
+
+After importing:
+
+1. Set both net classes (Default, power) to 0.1524 mm (6 mil) clearance, and
+   the minimum track width to 0.1524 mm, or DRC flags ~80 false clearance errors.
+2. In the PCB editor run **Update PCB from Schematic** (F8) with **"Re-link
+   footprints to schematic symbols based on their reference designators"**
+   ticked. The importer leaves footprints unlinked, so without it F8 adds a
+   second copy of every part beside the board.
+
+The imported project is in `hardware/kicad-revF5-project/`. After these steps
+its netlist matches the Eagle schematic pad for pad (504 pads, 138 nets).
+
+### Silkscreen
+
+The board's real silkscreen is Eagle's `_tsilk` layer (121): part
+outlines, the part names as placed for production, and function labels
+such as X-MOT, FAN and T-BED. The importer also puts each footprint's
+reference designator on F.Silkscreen, which printed names twice and
+put JP9 over X-MOT and so on. In `kicad-revF5-project/` the reference
+fields are on F.Fab (visible in the editor, not printed). The stale
+copies of the credit texts that Eagle kept on tPlace are removed.
+Eagle layer 122 held a mirrored Printrbot logo bitmap (7027 tiny
+rectangles, imported as unfilled F.Silkscreen zones) that isn't on the
+top of the real board; it's removed too.
+
+### 3D models
+
+Eagle has no 3D models, so the import has none. `tools/fit_3d_models.py`
+adds KiCad library models: for each package it fits the pads of a matching
+stock KiCad footprint onto ours (rotation + shift, with pin 1 forced to
+match so polarised parts and connectors face the right way) and gives the
+model the same transform. The package → footprint choices are in
+`hardware/kicad-revF5/3d-model-map.json`.
+
+```sh
+cd hardware
+python3 ../tools/fit_3d_models.py kicad-revF5-project/Printrboard.kicad_pcb \
+  <dir of stock .kicad_mod files> kicad-revF5/3d-model-map.json \
+  --models <list of installed model files> --max-error 0.31 \
+  --apply --replace --lib kicad-revF5-project/Printrboard-import-fps.pretty
+```
+
+122 of 129 footprints have models; the rest are fiducials and solder
+jumpers. KiCad has no model for the Molex Mini-Fit Jr PCIe header or the
+Bourns SDR1006 inductor, so `tools/make_vrml.py` generates approximate ones
+into `kicad-revF5-project/3d/`. The polyfuse uses KiCad's 1812 resistor body.
+
+## License
+
+The hardware design files (everything under `hardware/`) are by Laine
+Walker-Avina / Printrbot, licensed
+[CC BY-SA 3.0](http://creativecommons.org/licenses/by-sa/3.0/); derived
+KiCad files carry the same license.

@@ -1,0 +1,234 @@
+{
+ "CAPC2012X145AN": [
+  "C_0805_2012Metric"
+ ],
+ "RESC2012X70N": [
+  "R_0805_2012Metric"
+ ],
+ "CHIP-LED0805": {
+  "cands": [
+   "LED_0805_2012Metric"
+  ],
+  "pin1": [
+   "C",
+   "1"
+  ]
+ },
+ "1X02": [
+  "PinHeader_1x02_P2.54mm_Vertical"
+ ],
+ "1X03": [
+  "PinHeader_1x03_P2.54mm_Vertical"
+ ],
+ "JP3Q": [
+  "PinHeader_2x03_P2.54mm_Vertical"
+ ],
+ "JP7Q": [
+  "PinHeader_2x07_P2.54mm_Vertical"
+ ],
+ "MOLEX-1X3": [
+  "Molex_KK-254_AE-6410-03A_1x03_P2.54mm_Vertical"
+ ],
+ "MOLEX-1X4": [
+  "Molex_KK-254_AE-6410-04A_1x04_P2.54mm_Vertical"
+ ],
+ "5566-6": {
+  "custom": "${KIPRJMOD}/3d/Molex_Mini-Fit_Jr_5566-06A_2x03_approx.wrl"
+ },
+ "MINISMDC": {
+  "cands": [
+   "Fuse_1812_4532Metric"
+  ],
+  "model": "${KICAD10_3DMODEL_DIR}/Resistor_SMD.3dshapes/R_1812_4532Metric.step"
+ },
+ "MSOP10": [
+  "MSOP-10_3x3mm_P0.5mm"
+ ],
+ "PANASONIC_D": {
+  "cands": [
+   "CP_Elec_6.3x5.8"
+  ],
+  "pin1": [
+   "+",
+   "1"
+  ]
+ },
+ "PHOENIX-5MM-2POS": {
+  "cands": [
+   "TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",
+   "TerminalBlock_Phoenix_MKDS-3-2-5.08_1x02_P5.08mm_Horizontal"
+  ],
+  "pin1": [
+   "P$1",
+   "1"
+  ]
+ },
+ "NDK-XTAL": [
+  "Crystal_SMD_5032-2Pin_5.0x3.2mm"
+ ],
+ "AMPHENOL-MICROSD": [
+  "microSD_HC_Hirose_DM3AT-SF-PEJM5",
+  "microSD_HC_Hirose_DM3BT-DSF-PEJS",
+  "microSD_HC_Hirose_DM3D-SF",
+  "microSD_HC_Molex_104031-0811",
+  "microSD_HC_Molex_47219-2001",
+  "microSD_HC_Wuerth_693072010801"
+ ],
+ "USB-MICROB-PTH": {
+  "cands": [
+   "USB_Micro-B_Amphenol_10103594-0001LF_Horizontal",
+   "USB_Micro-B_Amphenol_10104110_Horizontal",
+   "USB_Micro-B_Amphenol_10118193-0001LF_Horizontal",
+   "USB_Micro-B_Amphenol_10118193-0002LF_Horizontal",
+   "USB_Micro-B_Amphenol_10118194-0001LF_Horizontal",
+   "USB_Micro-B_Amphenol_10118194_Horizontal",
+   "USB_Micro-B_GCT_USB3076-30-A",
+   "USB_Micro-B_Molex-105017-0001",
+   "USB_Micro-B_Molex-105133-0001",
+   "USB_Micro-B_Molex-105133-0031",
+   "USB_Micro-B_Molex_47346-0001",
+   "USB_Micro-B_Technik_TWP-4002D-H3",
+   "USB_Micro-B_Wuerth_614105150721_Vertical",
+   "USB_Micro-B_Wuerth_614105150721_Vertical_CircularHoles",
+   "USB_Micro-B_Wuerth_629105150521",
+   "USB_Micro-B_Wuerth_629105150521_CircularHoles",
+   "USB_Micro-B_XKB_U254-051T-4BH83-F1S"
+  ],
+  "pin1": [
+   "VBUS",
+   "1"
+  ]
+ },
+ "TACTILE_SWITCH_TALL": [
+  "SW_PUSH_6mm",
+  "SW_PUSH_6mm_H13mm",
+  "SW_PUSH_6mm_H4.3mm",
+  "SW_PUSH_6mm_H5mm",
+  "SW_PUSH_6mm_H7.3mm",
+  "SW_PUSH_6mm_H8.5mm",
+  "SW_PUSH_6mm_H8mm",
+  "SW_PUSH_6mm_H9.5mm",
+  "SW_Push_1P1T-MP_NO_Horizontal_Alps_SKRTLAE010",
+  "SW_Push_1P1T-SH_NO_CK_KMR2xxG",
+  "SW_Push_1P1T_NO_CK_KMR2",
+  "SW_Push_1P1T_NO_CK_KSC6xxG",
+  "SW_Push_1P1T_NO_CK_KSC6xxJ",
+  "SW_Push_1P1T_NO_CK_KSC7xxJ",
+  "SW_Push_1P1T_NO_CK_KSC9xxG",
+  "SW_Push_1P1T_NO_CK_KSC9xxJ",
+  "SW_Push_1P1T_NO_CK_PTS125Sx43PSMTR",
+  "SW_Push_1P1T_NO_CK_PTS125Sx43SMTR",
+  "SW_Push_1P1T_NO_CK_PTS125Sx73PSMTR",
+  "SW_Push_1P1T_NO_CK_PTS125Sx73SMTR",
+  "SW_Push_1P1T_NO_CK_PTS125Sx85PSMTR",
+  "SW_Push_1P1T_NO_CK_PTS125Sx85SMTR",
+  "SW_Push_1P1T_NO_E-Switch_TL3301NxxxxxG",
+  "SW_Push_1P1T_NO_Vertical_Wuerth_434133025816",
+  "SW_Push_1P1T_XKB_TS-1187A",
+  "SW_Push_1TS009xxxx-xxxx-xxxx_6x6x5mm",
+  "SW_Push_SPST_NO_Alps_SKRK",
+  "SW_SPST_B3S-1000",
+  "SW_SPST_B3S-1100",
+  "SW_SPST_B3SL-1002P",
+  "SW_SPST_B3SL-1022P",
+  "SW_SPST_B3U-1000P-B",
+  "SW_SPST_B3U-1000P",
+  "SW_SPST_B3U-1100P-B",
+  "SW_SPST_B3U-1100P",
+  "SW_SPST_B3U-3000P-B",
+  "SW_SPST_B3U-3000P",
+  "SW_SPST_B3U-3100P-B",
+  "SW_SPST_B3U-3100P",
+  "SW_SPST_CK_KMS2xxG",
+  "SW_SPST_CK_KMS2xxGP",
+  "SW_SPST_CK_KXT3",
+  "SW_SPST_CK_RS282G05A3",
+  "SW_SPST_EVPBF",
+  "SW_SPST_EVQP0",
+  "SW_SPST_EVQP2_MiddlePushTravel_H2.5mm",
+  "SW_SPST_EVQP2_ShortPushTravel_H2.1mm",
+  "SW_SPST_EVQP2_ShortPushTravel_H2.5mm",
+  "SW_SPST_EVQP7A",
+  "SW_SPST_EVQP7C",
+  "SW_SPST_EVQPE1",
+  "SW_SPST_EVQQ2",
+  "SW_SPST_FSMSM",
+  "SW_SPST_GT-TC155X",
+  "SW_SPST_Omron_B3FS-100xP",
+  "SW_SPST_Omron_B3FS-101xP",
+  "SW_SPST_Omron_B3FS-105xP",
+  "SW_SPST_PTS645Sx43SMTR92",
+  "SW_SPST_PTS647_Sx38",
+  "SW_SPST_PTS647_Sx50",
+  "SW_SPST_PTS647_Sx70",
+  "SW_SPST_PTS810",
+  "SW_SPST_Panasonic_EVQPL_3PL_5PL_PT_A08",
+  "SW_SPST_Panasonic_EVQPL_3PL_5PL_PT_A15",
+  "SW_SPST_REED_CT05-XXXX-G1",
+  "SW_SPST_REED_CT05-XXXX-J1",
+  "SW_SPST_REED_CT10-XXXX-G1",
+  "SW_SPST_REED_CT10-XXXX-G2",
+  "SW_SPST_REED_CT10-XXXX-G4",
+  "SW_SPST_SKQG_WithStem",
+  "SW_SPST_SKQG_WithoutStem",
+  "SW_SPST_TL3305A",
+  "SW_SPST_TL3305B",
+  "SW_SPST_TL3305C",
+  "SW_SPST_TL3342",
+  "SW_SPST_TS-1088-xR020",
+  "SW_SPST_TS-1088-xR025",
+  "SW_Tactile_SKHH_Angled",
+  "SW_Tactile_SPST_Angled_PTS645Vx31-2LFS",
+  "SW_Tactile_SPST_Angled_PTS645Vx39-2LFS",
+  "SW_Tactile_SPST_Angled_PTS645Vx58-2LFS",
+  "SW_Tactile_SPST_Angled_PTS645Vx83-2LFS",
+  "SW_Tactile_Straight_KSA0Axx1LFTR",
+  "SW_Tactile_Straight_KSL0Axx1LFTR"
+ ],
+ "SDR1006": {
+  "custom": "${KIPRJMOD}/3d/Bourns_SDR1006_approx.wrl"
+ },
+ "SMA": {
+  "cands": [
+   "D_SMA"
+  ],
+  "pin1": [
+   "C",
+   "1"
+  ]
+ },
+ "SOT23-6": [
+  "SOT-23-6"
+ ],
+ "SOT23C": [
+  "SOT-23",
+  "SOT-23-3"
+ ],
+ "SOT95P280X135-3N": [
+  "SOT-23",
+  "SOT-23-3"
+ ],
+ "TO220V": [
+  "TO-220-3_Vertical"
+ ],
+ "TQFP64-2": [
+  "TQFP-64_14x14mm_P0.8mm",
+  "TQFP-64_10x10mm_P0.5mm"
+ ],
+ "TSOT6": [
+  "TSOT-23-6"
+ ],
+ "TSSOP-24": [
+  "HTSSOP-24-1EP_4.4x7.8mm_P0.65mm_EP3.2x5mm",
+  "HTSSOP-24-1EP_4.4x7.8mm_P0.65mm_EP3.4x7.8mm_Mask2.44x3.42mm",
+  "HTSSOP-24-1EP_4.4x7.8mm_P0.65mm_EP3.4x7.8mm_Mask2.44x3.42mm_ThermalVias",
+  "HTSSOP-24-1EP_4.4x7.8mm_P0.65mm_EP3.4x7.8mm_Mask2.4x2.98mm",
+  "HTSSOP-24-1EP_4.4x7.8mm_P0.65mm_EP3.4x7.8mm_Mask2.4x2.98mm_ThermalVias",
+  "HTSSOP-24-1EP_4.4x7.8mm_P0.65mm_EP3.4x7.8mm_Mask2.4x4.68mm",
+  "HTSSOP-24-1EP_4.4x7.8mm_P0.65mm_EP3.4x7.8mm_Mask2.4x4.68mm_ThermalVias",
+  "TSSOP-24_4.4x7.8mm_P0.65mm"
+ ],
+ "TSSOP14": [
+  "TSSOP-14_4.4x5mm_P0.65mm"
+ ]
+}

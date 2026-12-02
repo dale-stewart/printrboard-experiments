@@ -1,0 +1,225 @@
+(footprint "SMA"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "SMA CASE 403D-02\n\nSource: http://www.onsemi.com/pub_link/Collateral/MBRA340T3-D.PDF")
+	(property "Reference" "REF**"
+		(at -2.75 -2 0)
+		(layer "F.Fab")
+		(uuid "1b6e1d51-0c85-4ca8-933a-60a7bba3cc4e")
+		(effects
+			(font
+				(size 1.143 1.143)
+				(thickness 0.127)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "SMA"
+		(at -2.75 3.5 0)
+		(layer "F.Fab")
+		(uuid "5397b9aa-300e-4613-bcc9-fed64cd3f7cc")
+		(effects
+			(font
+				(size 1.143 1.143)
+				(thickness 0.127)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "61cc5f02-82bf-4568-8233-753cac5c3c0a")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "6f310c6b-39ef-440a-a569-532806a88664")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -2.25 -1.825)
+		(end -2.25 -1.25)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "65c47c88-70d6-4190-ac89-4c5f22a8d398")
+	)
+	(fp_line
+		(start -2.25 -1.825)
+		(end 2.25 -1.825)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "5d29f64d-049e-48ab-909a-daa6292cb94b")
+	)
+	(fp_line
+		(start -2.25 1.825)
+		(end -2.25 1.25)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "c687db12-c331-4145-ba78-65b5ce1b6e30")
+	)
+	(fp_line
+		(start 2.25 -1.825)
+		(end 2.25 -1.25)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "599ba6b0-ee6b-4cb0-9f5b-b702a75eedce")
+	)
+	(fp_line
+		(start 2.25 1.825)
+		(end -2.25 1.825)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "c0c24e62-1977-4c3c-a021-3e3411c2320f")
+	)
+	(fp_arc
+		(start 2.25 1.825)
+		(mid 2.247611 1.5375)
+		(end 2.25 1.25)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "5dcb2b2d-5df8-4bad-94bc-ca1c5183cfa9")
+	)
+	(fp_poly
+		(pts
+			(xy -1.5 -1.25) (xy -0.75 -1.25) (xy -0.75 -1.75) (xy -1.5 -1.75)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(fill yes)
+		(layer "F.SilkS")
+		(uuid "b233c820-148b-441d-93e6-024e4714b34b")
+	)
+	(fp_poly
+		(pts
+			(xy -1.5 1.75) (xy -0.75 1.75) (xy -0.75 1.25) (xy -1.5 1.25)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(fill yes)
+		(layer "F.SilkS")
+		(uuid "5b993411-153f-44e6-8813-ff947c2c56e8")
+	)
+	(fp_line
+		(start -2.25 1.25)
+		(end -2.25 -1.25)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "87095fbe-8006-4bba-9247-7065c6f9d233")
+	)
+	(fp_line
+		(start 2.25 -1.25)
+		(end 2.25 1.25)
+		(stroke
+			(width 0.254)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "ad760c2b-31c5-48ac-9e32-5b3a828fc013")
+	)
+	(fp_poly
+		(pts
+			(xy -2.8 0.8) (xy -2.38 0.8) (xy -2.38 -0.8) (xy -2.8 -0.8)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(fill yes)
+		(layer "F.Fab")
+		(uuid "86c7ad29-e236-4857-8285-7525da7f5970")
+	)
+	(fp_poly
+		(pts
+			(xy -1.5 1.75) (xy -0.75 1.75) (xy -0.75 -1.75) (xy -1.5 -1.75)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(fill yes)
+		(layer "F.Fab")
+		(uuid "d1e8ea08-64fb-4d73-922e-ad24ebffbd9b")
+	)
+	(fp_poly
+		(pts
+			(xy 2.38 0.825) (xy 2.8 0.825) (xy 2.8 -0.8) (xy 2.38 -0.8)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(fill yes)
+		(layer "F.Fab")
+		(uuid "1b8287cc-8004-4fdd-ba8a-e91fa2caacc4")
+	)
+	(pad "A" smd rect
+		(at 2 0)
+		(size 2 2)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(solder_mask_margin 0.0508)
+		(solder_paste_margin 0)
+		(thermal_bridge_angle 0)
+		(uuid "3269577f-40dd-4a0e-9171-c16f08bb6eb9")
+	)
+	(pad "C" smd rect
+		(at -2 0)
+		(size 2 2)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(solder_mask_margin 0.0508)
+		(solder_paste_margin 0)
+		(thermal_bridge_angle 0)
+		(uuid "986e09e0-c462-40d3-aa08-16b6556a9080")
+	)
+	(embedded_fonts no)
+	(model "${KICAD10_3DMODEL_DIR}/Diode_SMD.3dshapes/D_SMA.step"
+		(offset
+			(xyz 0.0000 -0.0000 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

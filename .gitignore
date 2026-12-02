@@ -1,0 +1,13 @@
+firmware/build/
+firmware/backup-*.hex
+hardware/printrboard-upstream/
+hardware/kicad-revF5/build/
+*.kicad_prl
+*-backups/
+fp-info-cache
+
+# KiCad local history (its own git repo, managed by KiCad)
+.history/
+*.lck
+~*.lck
+_autosave-*

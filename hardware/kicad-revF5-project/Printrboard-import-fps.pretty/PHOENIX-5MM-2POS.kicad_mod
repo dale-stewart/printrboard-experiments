@@ -1,0 +1,237 @@
+(footprint "PHOENIX-5MM-2POS"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at -5.5 4 90)
+		(layer "F.Fab")
+		(uuid "66ac1f49-07ab-46af-b42e-c275540a15d3")
+		(effects
+			(font
+				(size 1.016 1.016)
+				(thickness 0.254)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "PHOENIX-5MM-2POS"
+		(at 7 4 90)
+		(layer "F.Fab")
+		(uuid "24f0aacf-ed60-4902-9def-8cfd7394e784")
+		(effects
+			(font
+				(size 1.016 1.016)
+				(thickness 0.254)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "93ab190e-3169-469f-9d5b-bd4d24a0cdc6")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "c933f3ca-ca06-4782-b52b-be876c284ac7")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -5 -4)
+		(end -5 4.3)
+		(stroke
+			(width 0.4064)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "54633694-a562-44d1-a65b-ee938d28b5bd")
+	)
+	(fp_line
+		(start -5 -4)
+		(end 5.1 -4)
+		(stroke
+			(width 0.4064)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "13b455ed-d2b1-483f-8318-239a0d22ce17")
+	)
+	(fp_line
+		(start -5 4.3)
+		(end -4 4.3)
+		(stroke
+			(width 0.4064)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "82734229-61ef-4399-b730-37159510ca45")
+	)
+	(fp_line
+		(start -4 2.5)
+		(end -4 4.3)
+		(stroke
+			(width 0.4064)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "bb213aa7-41d6-4a3c-a262-3e78cc240b3b")
+	)
+	(fp_line
+		(start -4 4.3)
+		(end -1 4.3)
+		(stroke
+			(width 0.4064)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "ecc91769-eadc-42df-9938-a430d3b6887c")
+	)
+	(fp_line
+		(start -1 2.5)
+		(end -4 2.5)
+		(stroke
+			(width 0.4064)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "bc61b4be-7a0b-422d-b30e-326280b5e47e")
+	)
+	(fp_line
+		(start -1 4.3)
+		(end -1 2.5)
+		(stroke
+			(width 0.4064)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "6ccd7bc6-d34f-473d-8bed-66e3faec132d")
+	)
+	(fp_line
+		(start -1 4.3)
+		(end 1 4.3)
+		(stroke
+			(width 0.4064)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "6d41da11-d85b-487d-8061-20afb7ee52e2")
+	)
+	(fp_line
+		(start 1 2.5)
+		(end 4 2.5)
+		(stroke
+			(width 0.4064)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "a03f9096-b62c-4fcf-9622-4a83acabe65b")
+	)
+	(fp_line
+		(start 1 4.3)
+		(end 1 2.5)
+		(stroke
+			(width 0.4064)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "99cad2f8-0adf-47ea-95c1-8fd57bf852ca")
+	)
+	(fp_line
+		(start 1 4.3)
+		(end 4 4.3)
+		(stroke
+			(width 0.4064)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "d11c6d95-667e-4300-b070-03457972044a")
+	)
+	(fp_line
+		(start 4 2.5)
+		(end 4 4.3)
+		(stroke
+			(width 0.4064)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "4045ad31-62b3-4854-b2f7-c3653cb1fe18")
+	)
+	(fp_line
+		(start 4 4.3)
+		(end 5.1 4.3)
+		(stroke
+			(width 0.4064)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "f4ad57f2-efe4-4335-9f91-5bf34ec09795")
+	)
+	(fp_line
+		(start 5.1 4.3)
+		(end 5.1 -4)
+		(stroke
+			(width 0.4064)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "7cd4b0cb-18b1-4186-b4cb-894ad6bdff05")
+	)
+	(fp_text user "1"
+		(at -6.5 -2.5 0)
+		(layer "F.Fab")
+		(uuid "0858b94a-f94f-4d3e-a391-137a8b7e1098")
+		(effects
+			(font
+				(size 1.016 1.016)
+				(thickness 0.254)
+			)
+			(justify left bottom)
+		)
+	)
+	(pad "P$1" thru_hole oval
+		(at -2.5 0 90)
+		(size 4.2 2.1)
+		(drill 1.4)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(solder_mask_margin 0.0508)
+		(thermal_bridge_angle 0)
+		(uuid "9c4962a6-16c9-42b1-9762-9ba0451893b8")
+	)
+	(pad "P$2" thru_hole oval
+		(at 2.5 0 90)
+		(size 4.2 2.1)
+		(drill 1.4)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(solder_mask_margin 0.0508)
+		(thermal_bridge_angle 0)
+		(uuid "3e5628a6-a12f-4e33-ba95-4553dda9fce2")
+	)
+	(embedded_fonts no)
+	(model "${KICAD10_3DMODEL_DIR}/TerminalBlock_Phoenix.3dshapes/TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal.step"
+		(offset
+			(xyz -2.5400 -0.0000 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)
