@@ -7,15 +7,17 @@ design files converted from Eagle to KiCad.
 ![3D render of the Printrboard Rev F5 from the KiCad conversion](docs/images/pcb-3d.png)
 
 ```
-firmware/            avr-gcc firmware + Makefile (build / flash / backup)
+firmware/            avr-gcc firmware + Makefile (build / flash / console)
   src/board.h        pin map, read from the Rev F5 schematic
+  src/console.c      USB serial command console
+  src/usb_serial.c   USB CDC-ACM device driver
 hardware/
   eagle-revF5/       original Eagle files at upstream tag revF5
   kicad-revF5/       KiCad 10 conversion of the board
   printrboard-upstream/  clone of github.com/Printrbot/printrboard (reference)
   Makefile           reproducible Eagle -> KiCad conversion
 tools/
-  setup-ubuntu.sh    installs the AVR toolchain + udev rule
+  setup-ubuntu.sh    installs the AVR toolchain + udev rules
   eagle_netlist.py   dump nets/pins from an Eagle schematic
   eagle_remap_layers.py  pre-pass that makes the board importable by kicad-cli
 ```
@@ -63,26 +65,80 @@ Flash:
    it couldn't be saved; what it reported over serial is in
    `docs/original-firmware.md`. Since the first erase the chip is unlocked,
    so backups now work.
-4. `make flash`, then remove the BOOT jumper and press Reset (or `make launch`).
+4. `make flash`, then remove the BOOT jumper and `make launch` (or press Reset).
 
-The X motor turns one revolution forward, pauses, turns back, and repeats.
+Once this firmware is running, the BOOT jumper isn't needed any more:
+`make flash launch` sends `boot` to the console to enter the bootloader,
+flashes, and starts the new firmware.
 
-### Tunables
+## The console
 
-Pass them to `make` (a change rebuilds automatically):
+The firmware is a command console on USB. The board shows up as a serial
+port (`1209:0001`, `/dev/ttyACM0`, also
+`/dev/serial/by-id/usb-printrboard-experiments_Printrboard_F5_console-if00`).
+No driver is needed.
+
+```sh
+cd firmware
+make console          # exit with Ctrl-]
+```
+
+Any terminal works (`screen /dev/ttyACM0`, picocom, ...); the baud rate is
+ignored.
+
+```
+Printrboard F5 console (built Dec  2 2026 13:40:12)
+type help for commands
+> rev 2
+ok
+> 
+done, position 6400
+> status
+motor:    enabled, idle
+position: 6400 microsteps (2.00 rev)
+current:  400 mA, DAC ok
+...
+```
+
+| Command | |
+|---|---|
+| `status` | position, current, speed, endstop inputs, DAC state |
+| `move <steps>` | relative move in microsteps; negative reverses |
+| `rev <n>` | relative move of n revolutions |
+| `stop` | decelerate to a stop; Ctrl-C does the same |
+| `speed <rpm>` | top speed for later moves (max 150 at 1/16 stepping) |
+| `accel <rev/s²>` | acceleration for later moves |
+| `current <mA>` | motor current, 0–1500; also retries a DAC that didn't answer |
+| `zero` | call the current position 0 |
+| `off` | release the motor (moves enable it automatically) |
+| `demo` | the old back-and-forth demo, until any key |
+| `boot` | restart into the DFU bootloader (what `make dfu` sends) |
+
+Each finished move prints `done, position N`, so scripts can wait for it.
+The motor stays released after power-up until the first move.
+
+The firmware ignores the port until a terminal opens it, and drops output
+if the terminal stops reading, so it never stalls waiting on the PC.
+
+### Build-time defaults
+
+Current, speed and acceleration can be changed from the console; these set
+their values at power-up. Pass them to `make` (a change rebuilds
+automatically):
 
 | Variable | Default | |
 |---|---|---|
 | `MOTOR_CURRENT_MA` | 400 | per-phase current; firmware refuses > 1500 |
 | `DEMO_RPM` | 60 | top speed |
 | `DEMO_ACCEL_RPS2` | 2 | acceleration, rev/s² |
-| `DEMO_REVS` | 1 | revolutions per move |
-| `DEMO_PAUSE_MS` | 500 | pause between moves |
+| `DEMO_REVS` | 1 | revolutions per demo move |
+| `DEMO_PAUSE_MS` | 500 | pause between demo moves |
 | `MICROSTEPS` | 16 | must match the MS-X solder jumpers |
 | `FULL_STEPS_PER_REV` | 200 | 1.8° motor |
+| `USB_VID`, `USB_PID` | 0x1209, 0x0001 | pid.codes test ID: fine on your own desk, not for products |
 
 ```sh
-make flash MOTOR_CURRENT_MA=700 DEMO_RPM=120
+make flash launch MOTOR_CURRENT_MA=700 DEMO_RPM=120
 ```
 
 Start low on current and raise it if the motor skips. A good target is around
@@ -92,10 +148,9 @@ Start low on current and raise it if the motor skips. A good target is around
 
 - No 12 V: the drivers have no motor supply (and with `USBPWR` open, the MCU
   isn't running either).
-- DAC not answering: if the MCP4728 doesn't acknowledge on I²C, the firmware
-  leaves the drivers disabled on purpose rather than run at an unknown current.
-  There's no user LED, so this is silent; a USB serial console is the obvious
-  next step.
+- DAC not answering: if the MCP4728 doesn't acknowledge on I²C, the console
+  says so when you connect and refuses moves rather than run at an unknown
+  current. `current <mA>` retries it.
 - Motor buzzes but doesn't turn: speed or acceleration too high, or current
   too low.
 - Coils mis-paired: the motor vibrates in place. On MOT-X, pins 1–2 are one
@@ -111,9 +166,23 @@ the bootloader area.
 
 ## How the firmware works
 
-- `main.c`: sets the clock to 16 MHz, puts every output in a safe state
-  (heater and fan MOSFETs off, all four drivers disabled), programs the X
-  current through the DAC, then loops the demo.
+- `system.c`: sets the clock to 16 MHz, puts every output in a safe state
+  (heater and fan MOSFETs off, all four drivers disabled), runs a 1 ms tick,
+  and handles `boot`. That sets a flag in RAM and lets the watchdog reset the
+  chip; code that runs right after reset sees the flag and jumps to the boot
+  section (the fuses put it at 0x1E000, shown by `status`). The bootloader
+  starts as if from the BOOT jumper.
+- `main.c`: programs the X current through the DAC, starts USB, then runs
+  the console.
+- `usb_serial.c`: a small CDC-ACM device (control endpoint in interrupts,
+  data endpoints polled). It declares no AT-command protocol, so
+  ModemManager doesn't probe the port.
+- `console.c`: line editing, the commands, and the demo.
+- `trace.h`: `make TRACE=1` builds a version that records start-up progress
+  in the first EEPROM bytes, for debugging when USB doesn't come up. The
+  bootloader often refuses to read it back (its security bit), so it's of
+  limited use; `status` reports the USB PLL setting (`PLLCSR 0x16` is
+  correct for the AT90USB1286 with a 16 MHz crystal).
 - `stepper.c`: Timer1 compare interrupt, one STEP pulse per interrupt, with
   trapezoidal acceleration using David Austin's real-time ramp algorithm.
   Range is about 31 to 8000 steps/s.

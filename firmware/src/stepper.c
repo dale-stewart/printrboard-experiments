@@ -21,6 +21,8 @@
 #define FP_SHIFT  8
 
 static volatile bool busy;
+static volatile int32_t position;    /* microsteps */
+static int8_t dir;                   /* +1 / -1 for the current move */
 static uint32_t total;               /* steps in this move */
 static uint32_t done;                /* steps issued so far */
 static uint32_t ramp;                /* steps spent accelerating (and decelerating) */
@@ -48,9 +50,46 @@ void stepper_enable(bool on)
         X_EN_PORT |= _BV(X_EN_BIT);
 }
 
+bool stepper_enabled(void)
+{
+    return !(X_EN_PORT & _BV(X_EN_BIT));
+}
+
 bool stepper_busy(void)
 {
     return busy;
+}
+
+int32_t stepper_position(void)
+{
+    int32_t p;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { p = position; }
+    return p;
+}
+
+void stepper_set_position(int32_t pos)
+{
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { position = pos; }
+}
+
+void stepper_stop(void)
+{
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        if (!busy)
+            return;
+        /* The speed now matches step k of the ramp, where k is the steps
+         * accelerated so far (or the full ramp once cruising). Shorten the
+         * move so exactly k steps remain and mark them all as ramp: the ISR
+         * then runs the deceleration curve from this speed. Already
+         * decelerating means the move ends sooner anyway. */
+        uint32_t k = done < ramp ? done : ramp;
+        if (k == 0)
+            k = 1;
+        if (done + k < total) {
+            total = done + k;
+            ramp = k;
+        }
+    }
 }
 
 void stepper_move(int32_t steps, uint16_t max_sps, uint32_t accel)
@@ -62,9 +101,11 @@ void stepper_move(int32_t steps, uint16_t max_sps, uint32_t accel)
 
     if (steps > 0) {
         X_DIR_PORT |= _BV(X_DIR_BIT);
+        dir = 1;
         total = (uint32_t)steps;
     } else {
         X_DIR_PORT &= ~_BV(X_DIR_BIT);
+        dir = -1;
         total = (uint32_t)(-steps);
     }
     _delay_us(1);                    /* A4982 DIR setup time is 200 ns */
@@ -107,6 +148,7 @@ ISR(TIMER1_COMPA_vect)
     _delay_us(1);                    /* A4982 minimum STEP high time is 1 us */
 
     done++;
+    position += dir;
     uint32_t left = total - done;
 
     if (left == 0) {

@@ -1,12 +1,16 @@
 # Printrboard Rev F5 firmware (AT90USB1286 @ 16 MHz)
 #
 #   make                 build build/printrboard.hex
-#   make flash           flash over USB with the Atmel DFU bootloader
+#   make console         open the board's USB serial console (type help)
+#   make flash launch    flash over USB and start it; enters the bootloader
+#                        through the console if the firmware is running
+#   make dfu             restart the running firmware into the bootloader
 #   make backup          save the board's current firmware before replacing it
 #   make flash-isp       flash over the ICSP header with avrdude (fallback)
 #   make size | clean | help
 #
-# Tunables (override on the command line, e.g. `make flash MOTOR_CURRENT_MA=600`):
+# Start-up defaults (all but the step geometry can be changed from the
+# console), e.g. `make flash MOTOR_CURRENT_MA=600`:
 MOTOR_CURRENT_MA   ?= 400     # per-phase current for the X motor
 FULL_STEPS_PER_REV ?= 200     # 1.8 deg motor
 MICROSTEPS         ?= 16      # must match MS-X solder jumpers (bridged = 16)
@@ -18,6 +22,15 @@ DEMO_PAUSE_MS      ?= 500
 MCU    := at90usb1286
 F_CPU  := 16000000UL
 TARGET := printrboard
+
+# USB IDs for the console. 1209:0001 is the pid.codes test ID: fine for a
+# board on your own desk, not for distributing hardware.
+# make TRACE=1: record start-up progress in EEPROM (see src/trace.h)
+TRACE ?=
+USB_VID ?= 0x1209
+USB_PID ?= 0x0001
+# Serial port of the running firmware (stable name from udev, else ttyACM0)
+PORT ?= $(firstword $(wildcard /dev/serial/by-id/usb-printrboard-experiments_*) /dev/ttyACM0)
 
 # ISP programmer for flash-isp (see `avrdude -c ?` for the list)
 ISP_PROGRAMMER ?= usbasp
@@ -35,8 +48,8 @@ DFU     := dfu-programmer
 AVRDUDE := avrdude
 
 TUNABLES := MOTOR_CURRENT_MA FULL_STEPS_PER_REV MICROSTEPS DEMO_REVS DEMO_RPM \
-            DEMO_ACCEL_RPS2 DEMO_PAUSE_MS
-DEFS := -DF_CPU=$(F_CPU) $(foreach v,$(TUNABLES),-D$(v)=$(strip $($(v))))
+            DEMO_ACCEL_RPS2 DEMO_PAUSE_MS USB_VID USB_PID
+DEFS := -DF_CPU=$(F_CPU) $(foreach v,$(TUNABLES),-D$(v)=$(strip $($(v)))) $(if $(TRACE),-DTRACE)
 
 CFLAGS  := -mmcu=$(MCU) $(DEFS) -std=gnu11 -Os -g \
            -Wall -Wextra -Werror=implicit-function-declaration \
@@ -44,7 +57,7 @@ CFLAGS  := -mmcu=$(MCU) $(DEFS) -std=gnu11 -Os -g \
 LDFLAGS := -mmcu=$(MCU) -Wl,--gc-sections
 LDLIBS  := -lm
 
-.PHONY: all flash backup flash-isp size clean help check-tools
+.PHONY: all flash backup flash-isp size clean help check-tools console dfu
 all: $(BUILD)/$(TARGET).hex size
 
 $(BUILD)/$(TARGET).elf: $(OBJS)
@@ -66,13 +79,40 @@ $(BUILD):
 size: $(BUILD)/$(TARGET).elf
 	@$(SIZE) --format=avr --mcu=$(MCU) $< 2>/dev/null || $(SIZE) $<
 
+# --- USB serial console --------------------------------------------------
+# Exit miniterm with Ctrl-]. Any terminal works (screen $(PORT), picocom ...).
+console:
+	@test -e $(PORT) || { echo "No console at $(PORT): is the firmware running and USB connected?"; exit 1; }
+	python3 -m serial.tools.miniterm --eol CR $(PORT) 115200
+
 # --- Flashing over USB (Atmel DFU bootloader) -----------------------------
-# Put the board in DFU mode first: fit the BOOT jumper (JP14) and press Reset.
-# The board should then appear in `lsusb` as 03eb:2ffb.
+# The bootloader shows up in `lsusb` as 03eb:2ffb. `make dfu` gets there by
+# sending `boot` to the running console; otherwise fit the BOOT jumper (JP14)
+# and press Reset.
+DFU_PRESENT = lsusb 2>/dev/null | grep -qE "(^| )03eb:2ffb"
+
+dfu:
+	@if $(DFU_PRESENT); then echo "Bootloader already running."; exit 0; fi; \
+	test -e $(PORT) || { echo "No console at $(PORT). Fit the BOOT jumper (JP14) and press Reset."; exit 1; }; \
+	echo "Sending boot to $(PORT)"; \
+	python3 -c "import serial, time; s = serial.Serial('$(PORT)'); s.write(b'\x03boot\r'); s.flush(); time.sleep(0.3)" 2>/dev/null; \
+	for i in 1 2 3 4 5 6 7 8 9 10; do \
+	  $(DFU) $(MCU) get bootloader-version >/dev/null 2>&1 && { echo "Bootloader running."; exit 0; }; sleep 0.5; done; \
+	echo "The bootloader did not appear. Fit the BOOT jumper (JP14) and press Reset."; exit 1
+
 flash: $(BUILD)/$(TARGET).hex check-tools
+	@$(DFU_PRESENT) || $(MAKE) --no-print-directory dfu
 	$(DFU) $(MCU) erase
 	$(DFU) $(MCU) flash $<
-	@echo "Flashed. Remove the BOOT jumper, then press Reset (or run: make launch)."
+	@echo "Flashed. Run: make launch (if the BOOT jumper is fitted, remove it first)."
+
+# Read the TRACE=1 markers back (board in the bootloader). See src/trace.h.
+# The bootloader refuses reads while its security bit is set, which it may
+# set again after flashing; then this prints nothing.
+.PHONY: trace-read
+trace-read: check-tools
+	@$(DFU) $(MCU) read --eeprom 2>/dev/null | head -1 | cut -c10-21 | \
+	  sed 's/../& /g; s/^/EEPROM 0-5: /'
 
 .PHONY: launch
 launch:
