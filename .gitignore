@@ -1,7 +1,7 @@
 firmware/build/
 firmware/backup-*.hex
 hardware/printrboard-upstream/
-hardware/kicad-revF5/build/
+hardware/build/
 *.kicad_prl
 *-backups/
 fp-info-cache

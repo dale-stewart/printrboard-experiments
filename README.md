@@ -13,9 +13,9 @@ firmware/            avr-gcc firmware + Makefile (build / flash / console)
   src/usb_serial.c   USB CDC-ACM device driver
 hardware/
   eagle-revF5/       original Eagle files at upstream tag revF5
-  kicad-revF5/       KiCad 10 conversion of the board
+  kicad-revF5-project/  KiCad 10 project: schematic + board, linked
   printrboard-upstream/  clone of github.com/Printrbot/printrboard (reference)
-  Makefile           reproducible Eagle -> KiCad conversion
+  Makefile           Eagle import staging, DRC, renders
 tools/
   setup-ubuntu.sh    installs the AVR toolchain + udev rules
   eagle_netlist.py   dump nets/pins from an Eagle schematic
@@ -225,67 +225,72 @@ python3 tools/eagle_netlist.py hardware/eagle-revF5/Printrboard.sch --net 'STOP'
 
 ## KiCad conversion
 
-### Board (done, from the command line)
+`hardware/kicad-revF5-project/` is the Rev F5 design in KiCad 10: the
+schematic and board, linked, imported from the Eagle files and then fixed up
+as described below. Its netlist matches the Eagle schematic pad for pad (504
+pads, 138 nets), and the board's copper is identical to the Eagle layout.
 
-`hardware/kicad-revF5/Printrboard.kicad_pcb` was converted with `kicad-cli`
-and checked with DRC. To regenerate it: `cd hardware && make pcb`. That
-refuses to overwrite a board you've edited since.
+![Top view of the KiCad board](docs/images/pcb-top.png)
 
-- 129 footprints, 4 copper layers, zones refilled; **0 unconnected items**.
-- `Printrboard.kicad_pro` carries the original Eagle rules (6 mil
-  clearance and track). Without them KiCad's 0.2 mm default flags ~80 false
-  violations.
-- Eagle user layers 121/122 (extra silkscreen and the logo bitmap) are
-  mapped to F.Silkscreen. Without that pre-pass the import produced a board
-  KiCad couldn't open.
+```sh
+cd hardware
+make drc       # DRC + schematic parity, on a copy; report in build/drc.rpt
+make render    # the README images, from this project
+```
 
-Known DRC errors, all expected:
+### How it was imported
 
-- **Shorts, clearance and mask bridges on MS-X/Y/Z/E**: these are the
-  microstep solder jumpers, intentionally bridged with copper. In KiCad they
-  could be redone as net-tie footprints.
-- **USB micro-B slots**: in this CLI conversion, Eagle's "Milling" outlines
-  for the shield tabs' plated slots are only on `Cmts.User`. They are fixed
-  in `kicad-revF5-project/`, where pads GND1/6/7/8 of J3 have oval
-  plated drills that cover each original drill plus its milling area:
-  0.9 × 0.5 mm (front tabs) and 1.275 × 0.6 mm (rear tabs).
-- A few starved thermals, one zone priority clash, one courtyard overlap
-  (C43/C44): cosmetic, and inherited from the original.
-
-### Schematic + board as one project (one GUI step)
-
-`kicad-cli` can't import Eagle schematics. KiCad 10 has no schematic-only
-import either: the GUI imports a whole Eagle project, converting the
-schematic and board together and linking them. That's the version to work in;
-the CLI-converted board above is a standalone check.
+`kicad-cli` can't import Eagle schematics, and KiCad 10 has no
+schematic-only import either: the GUI imports a whole Eagle project,
+converting the schematic and board together and linking them.
 
 ```sh
 cd hardware && make gui-import
 ```
 
-This stages a complete Eagle project (`.sch`, layer-remapped `.brd`,
-`eagle.epf`, libraries) in `hardware/kicad-revF5/build/gui-import/`. In the
-KiCad project manager choose **File → Import Non-KiCad Project → EAGLE
-Project…**, point it at that folder (select `Printrboard.sch` if it asks for
-a file), and give it an empty destination such as
-`hardware/kicad-revF5-project`. Because the board is pre-remapped, you
-shouldn't get layer-mapping prompts.
+This stages a complete Eagle project (`.sch`, `.brd`, `eagle.epf`,
+libraries) in `hardware/build/gui-import/`. The board goes through a
+layer-remapping pre-pass first: Eagle user layers 121 (`_tsilk`) and 122
+(logo bitmap) go to tPlace, and 46 (Milling) to a comment layer. Without it
+the importer produced a board KiCad couldn't open. In the KiCad project
+manager choose **File → Import Non-KiCad Project → EAGLE Project…**, point
+it at that folder (select `Printrboard.sch` if it asks for a file), and give
+it an empty destination.
 
 After importing:
 
 1. Set both net classes (Default, power) to 0.1524 mm (6 mil) clearance, and
-   the minimum track width to 0.1524 mm, or DRC flags ~80 false clearance errors.
+   the minimum track width to 0.1524 mm (the original Eagle rules). KiCad's
+   0.2 mm default flags ~80 false clearance errors.
 2. In the PCB editor run **Update PCB from Schematic** (F8) with **"Re-link
    footprints to schematic symbols based on their reference designators"**
    ticked. The importer leaves footprints unlinked, so without it F8 adds a
    second copy of every part beside the board.
+3. Three nets lose their Eagle names: `HOTBED-GND`, `HOTEND-GND` and `AREF`.
+   The project has global labels for them in the schematic.
 
-The imported project is in `hardware/kicad-revF5-project/`. After these steps
-its netlist matches the Eagle schematic pad for pad (504 pads, 138 nets).
+### DRC
 
-![Top view of the KiCad board](docs/images/pcb-top.png)
+`make drc` finds 0 unconnected items and 0 schematic parity issues. The
+remaining errors are all expected:
 
-The README images are rendered from this project with `cd hardware && make render`.
+- **Shorts, clearance and mask bridges on MS-X/Y/Z/E**: these are the
+  microstep solder jumpers, intentionally bridged with copper. In KiCad they
+  could be redone as net-tie footprints.
+- A few starved thermals, one zone priority clash, one courtyard overlap
+  (C43/C44): cosmetic, and inherited from the original.
+
+The ~540 warnings are almost all silkscreen (text size, silk overlapping
+silk or copper), plus 7 dangling vias and 1 dangling track, all from the
+original layout.
+
+### USB connector slots
+
+Eagle drew the micro-B connector's shield-tab slots as "Milling" outlines,
+which import only as comment graphics. In the project, pads GND1/6/7/8 of
+J3 have oval plated drills covering each original drill plus its milling
+area: 0.9 × 0.5 mm (front tabs) and 1.275 × 0.6 mm (rear tabs), so a
+fabricator gets real slots.
 
 ### Silkscreen
 
@@ -307,12 +312,12 @@ adds KiCad library models: for each package it fits the pads of a matching
 stock KiCad footprint onto ours (rotation + shift, with pin 1 forced to
 match so polarised parts and connectors face the right way) and gives the
 model the same transform. The package → footprint choices are in
-`hardware/kicad-revF5/3d-model-map.json`.
+`hardware/kicad-revF5-project/3d-model-map.json`.
 
 ```sh
 cd hardware
 python3 ../tools/fit_3d_models.py kicad-revF5-project/Printrboard.kicad_pcb \
-  <dir of stock .kicad_mod files> kicad-revF5/3d-model-map.json \
+  <dir of stock .kicad_mod files> kicad-revF5-project/3d-model-map.json \
   --models <list of installed model files> --max-error 0.31 \
   --apply --replace --lib kicad-revF5-project/Printrboard-import-fps.pretty
 ```
