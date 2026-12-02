@@ -19,11 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-This MIT license covers everything in this repository except the hardware
-design files under hardware/ and the board renders in docs/images/. Those are
-derived from the Printrboard design by Laine Walker-Avina / Printrbot and
-are licensed under CC BY-SA 3.0
-(https://creativecommons.org/licenses/by-sa/3.0/).

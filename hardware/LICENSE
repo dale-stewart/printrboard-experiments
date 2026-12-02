@@ -1,0 +1,10 @@
+The hardware design files in this directory are derived from the
+Printrboard design by Laine Walker-Avina / Printrbot
+(https://github.com/Printrbot/printrboard) and are licensed under the
+Creative Commons Attribution-ShareAlike 3.0 Unported license (CC BY-SA 3.0):
+https://creativecommons.org/licenses/by-sa/3.0/
+
+This covers the original Eagle files, the KiCad conversions, the generated
+3D models, and the board renders in ../docs/images/.
+
+The MIT license in ../LICENSE does not apply to these files.
