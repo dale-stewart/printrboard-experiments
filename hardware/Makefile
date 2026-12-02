@@ -4,7 +4,8 @@
 #   make pcb          convert the board to kicad-revF5/Printrboard.kicad_pcb (CLI)
 #   make gui-import   stage files for KiCad's GUI importer (schematic + board)
 #   make drc          run KiCad DRC on the converted board
-#   make render       3D render of the top side to kicad-revF5/build/render-top.png
+#   make render       README images (docs/images/pcb-3d.png, pcb-top.png) from
+#                     the KiCad project in kicad-revF5-project/
 #
 # `make pcb` overwrites kicad-revF5/Printrboard.kicad_pcb. If you've edited the
 # board in KiCad since, it will refuse; delete the file yourself to regenerate.
@@ -59,6 +60,16 @@ drc:
 	cd $(OUT) && $(KICAD_CLI) pcb drc --format report -o build/drc.rpt Printrboard.kicad_pcb
 	@tail -n +1 $(OUT)/build/drc.rpt | grep -E '^\*\*' || true
 
+PROJECT := kicad-revF5-project
+IMAGES  := $(CURDIR)/../docs/images
+# Rendered at full size, then cropped to the board (needs python3-pil).
 render:
-	cd $(OUT) && $(KICAD_CLI) pcb render --side top --quality high -w 1600 --height 1100 \
-	  -o build/render-top.png Printrboard.kicad_pcb
+	mkdir -p $(IMAGES)
+	cd $(PROJECT) && $(KICAD_CLI) pcb render --side top --quality high --perspective \
+	  --rotate "-40,0,-20" --zoom 0.9 -w 1600 --height 1100 \
+	  -o $(IMAGES)/pcb-3d.png Printrboard.kicad_pcb
+	cd $(PROJECT) && $(KICAD_CLI) pcb render --side top --quality high -w 1600 --height 1000 \
+	  -o $(IMAGES)/pcb-top.png Printrboard.kicad_pcb
+	$(PYTHON) -c "from PIL import Image; import sys; \
+	  [Image.open(f).crop(b).save(f, optimize=True) for f, b in \
+	   (('$(IMAGES)/pcb-3d.png', (190, 215, 1330, 960)), ('$(IMAGES)/pcb-top.png', (280, 180, 1290, 805)))]"

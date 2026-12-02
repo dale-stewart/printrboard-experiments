@@ -4,6 +4,8 @@ Repurposing a Printrboard Rev F5 (the controller from a Printrbot 3D printer):
 bare-metal firmware built and flashed from the command line, plus the board's
 design files converted from Eagle to KiCad.
 
+![3D render of the Printrboard Rev F5 from the KiCad conversion](docs/images/pcb-3d.png)
+
 ```
 firmware/            avr-gcc firmware + Makefile (build / flash / backup)
   src/board.h        pin map, read from the Rev F5 schematic
@@ -189,6 +191,10 @@ After importing:
 
 The imported project is in `hardware/kicad-revF5-project/`. After these steps
 its netlist matches the Eagle schematic pad for pad (504 pads, 138 nets).
+
+![Top view of the KiCad board](docs/images/pcb-top.png)
+
+The README images are rendered from this project with `cd hardware && make render`.
 
 ### Silkscreen
 
